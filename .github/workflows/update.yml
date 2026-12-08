@@ -19,20 +19,15 @@ jobs:
         path: curl.wiki
         token: ${{ secrets.GITHUB_TOKEN }}
     - run: ls -la # List files in the root directory for debugging
-    - id: check
-      run: |
-        SOURCE_HASH=$(sha256sum curl.wiki/DNS-over-HTTPS.md | cut -d' ' -f1)
-        CUR_HASH=$(head -1 doh-list.txt | sed 's/#*//')
-        if [[ $SOURCE_HASH != $CUR_HASH ]]; then
-          echo "should_compile=true" >> $GITHUB_OUTPUT
-        fi
-    - name: Check for updates and commit if true
-      if: ${{ steps.check.outputs.should_compile == 'true' }}
+    - name: Update blocklist
       run: |
         chmod +x ./doh-update.sh       # Ensure the script is executable
         ./doh-update.sh                # Run the script
+        if git diff --quiet -- doh-list.txt; then
+          exit 0
+        fi
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
         git add doh-list.txt
-        git commit -m "Updated doh-list.txt" || echo "No changes to commit"
+        git commit -m "Updated doh-list.txt"
         git push
